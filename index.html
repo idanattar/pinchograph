@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Breathing Record</title>
+<title>Pinchograph</title>
 <meta name="description" content="A spinning black disc you draw on with two fingers. Speak, and everything you have drawn breathes with you.">
-<meta property="og:title" content="Breathing Record">
+<meta property="og:title" content="Pinchograph">
 <meta property="og:description" content="Draw with two fingers. Speak, and the drawing breathes.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff2d20'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,10 +28,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-he
 #disc canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #disc #over{inset:-20%;width:140%;height:140%}
 #ink{border-radius:50%;will-change:transform}
-body:not(.on) #disc{translate:calc(-50% + 27vw) -50%;scale:1.3;pointer-events:none}
+body:not(.on) #disc{translate:calc(-50% + max(27vw,60vh - 6vw)) -50%;scale:1.3;pointer-events:none}
 
 #start{position:fixed;z-index:2;left:var(--pad);top:50%;translate:0 -50%;width:min(43vw,560px);transition:opacity .4s}
-h1{margin:0 0 .35em -.04em;font-size:clamp(44px,6.8vw,108px);line-height:.92;font-weight:600;font-stretch:118%;letter-spacing:-.035em}
+h1{margin:0 0 .35em -.04em;font-size:clamp(40px,5.5vw,96px);line-height:.92;font-weight:600;font-stretch:118%;letter-spacing:-.035em}
 #start p{margin:0 0 28px;max-width:25em;font-size:clamp(16px,1.35vw,20px);color:#d6d6d6}
 #go{background:#fff;color:#000;font-size:18px;font-weight:600;min-height:56px;padding:0 26px 0 22px;display:inline-flex;align-items:center;gap:12px}
 #go::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--red)}
@@ -42,6 +42,7 @@ h1{margin:0 0 .35em -.04em;font-size:clamp(44px,6.8vw,108px);line-height:.92;fon
 @media (max-width:760px){
   body:not(.on) #disc{translate:-50% calc(-50% - 29vh);scale:1.25}
   #start{top:auto;bottom:calc(var(--pad) + 40px);translate:0 0;width:auto;right:var(--pad)}
+  h1{font-size:min(11.4vw,72px)}
   #start p{margin-bottom:20px}#mouse{margin-inline-start:14px}
 }
 </style>
@@ -50,7 +51,7 @@ h1{margin:0 0 .35em -.04em;font-size:clamp(44px,6.8vw,108px);line-height:.92;fon
   <canvas id="over" aria-hidden="true"></canvas>
 </main>
 <section id="start">
-  <h1>Breathing Record</h1>
+  <h1>Pinchograph</h1>
   <p id="intro">Pinch to set the dot on the centre. Open your fingers to drag it outward. Then speak, and everything you have drawn breathes with you.</p>
   <button id="go">Start</button><button id="mouse">Draw by hand on screen</button>
   <small>Uses your camera and microphone. Nothing is recorded.</small>
@@ -435,7 +436,7 @@ $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscree
 if(!document.fullscreenEnabled)$('full').hidden=true;
 $('save').hidden=false;
 $('save').onclick=()=>{const S=2600,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,S,S);g.drawImage($('ink'),0,0);
-  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='breathing-record.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png')};
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pinchograph.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png')};
 </script>
 </body>
 </html>

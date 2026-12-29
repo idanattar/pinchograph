@@ -1,4 +1,4 @@
-# Breathing Record
+# Pinchograph
 
 A black disc spins like a record. Two fingers in front of the camera drag a small red dot across it, and the rotation turns that movement into a drawing. Speak, and everything already drawn breathes with your voice.
 
