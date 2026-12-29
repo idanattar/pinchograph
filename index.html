@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breathing Record</title>
+<meta name="description" content="A spinning black disc you draw on with two fingers. Speak, and everything you have drawn breathes with you.">
+<meta property="og:title" content="Breathing Record">
+<meta property="og:description" content="Draw with two fingers. Speak, and the drawing breathes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff2d20'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&display=swap" rel="stylesheet">
+<style>
+/* Black, one white line, one red dot. Nothing else asks for attention. */
+:root{--red:#ff2d20;--dim:#9a9a9a;--pad:clamp(18px,2.6vw,36px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden}
+body{margin:0;color-scheme:dark;background:#000;color:#fff;font:400 16px/1.5 Archivo,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#disc{position:fixed;left:50%;top:50%;width:min(92vw,92vh);width:min(92vw,92dvh);aspect-ratio:1;translate:-50% -50%;border-radius:50%;touch-action:none;background:repeating-radial-gradient(circle,#090909 0 3px,#0e0e0e 3px 6px);box-shadow:0 0 0 1px #262626;transition:translate 1.4s cubic-bezier(.7,0,.15,1),scale 1.4s cubic-bezier(.7,0,.15,1)}
+#disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,#fff0 0 7%,#ffffff14 14%,#fff0 21% 57%,#ffffff14 64%,#fff0 71%)}
+#disc canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#disc #over{inset:-20%;width:140%;height:140%}
+#ink{border-radius:50%;will-change:transform}
+body:not(.on) #disc{translate:calc(-50% + 27vw) -50%;scale:1.3;pointer-events:none}
+
+#start{position:fixed;z-index:2;left:var(--pad);top:50%;translate:0 -50%;width:min(43vw,560px);transition:opacity .4s}
+h1{margin:0 0 .35em -.04em;font-size:clamp(44px,6.8vw,108px);line-height:.92;font-weight:600;font-stretch:118%;letter-spacing:-.035em}
+#start p{margin:0 0 28px;max-width:25em;font-size:clamp(16px,1.35vw,20px);color:#d6d6d6}
+#go{background:#fff;color:#000;font-size:18px;font-weight:600;min-height:56px;padding:0 26px 0 22px;display:inline-flex;align-items:center;gap:12px}
+#go::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--red)}
+#go:hover{background:#e4e4e4}#go:disabled{cursor:progress}
+#mouse{margin-inline-start:18px;color:#d6d6d6;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#mouse:hover{color:#fff}
+#start small{display:block;margin-top:18px;font-size:14px;color:var(--dim)}
+@media (max-width:760px){
+  body:not(.on) #disc{translate:-50% calc(-50% - 29vh);scale:1.25}
+  #start{top:auto;bottom:calc(var(--pad) + 40px);translate:0 0;width:auto;right:var(--pad)}
+  #start p{margin-bottom:20px}#mouse{margin-inline-start:14px}
+}
+</style>
+<main id="disc" aria-label="Spinning disc">
+  <canvas id="ink" width="2600" height="2600"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+</main>
+<section id="start">
+  <h1>Breathing Record</h1>
+  <p id="intro">Pinch to set the dot on the centre. Open your fingers to drag it outward. Then speak, and everything you have drawn breathes with you.</p>
+  <button id="go">Start</button><button id="mouse">Draw by hand on screen</button>
+  <small>Uses your camera and microphone. Nothing is recorded.</small>
+</section>
+<style>
+#msg{position:fixed;left:var(--pad);top:var(--pad);margin:0;max-width:13em;font-size:clamp(18px,1.7vw,24px);line-height:1.2;font-weight:500}
+#eye{position:fixed;right:var(--pad);top:var(--pad);width:clamp(96px,12vw,176px);aspect-ratio:4/3}
+#credit{position:fixed;left:var(--pad);bottom:var(--pad);margin:0;font-size:14px;line-height:1;color:var(--dim);z-index:2}
+#bar{position:fixed;right:calc(var(--pad) - 10px);bottom:calc(var(--pad) - 15px);display:flex;flex-direction:column;align-items:flex-end;transition:opacity .6s}
+#bar button,summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 10px;color:#c4c4c4;font-size:15px;cursor:pointer}
+#bar button:hover,summary:hover{color:#fff}
+#hue::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c,#f2f2f2)}
+body:not(.on) #bar,body:not(.on) #eye{display:none}
+.quiet #bar:not(:focus-within):not(:has([open])){opacity:0}
+.quiet{cursor:none}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+details{position:relative}
+details>div{position:absolute;right:136px;bottom:0;width:230px;background:#111;border:1px solid #333;padding:14px 16px 8px}
+label{display:block;font-size:14px;color:#c4c4c4}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:#fff}
+@media (max-width:760px){
+  #bar{flex-direction:row;flex-wrap:wrap;left:calc(var(--pad) - 10px);bottom:calc(var(--pad) + 22px)}
+  #bar button,summary{padding:0 9px}
+  details>div{right:auto;left:-120px;bottom:52px}
+}
+</style>
+<p id="msg" role="status"></p>
+<canvas id="eye" width="380" height="285" hidden aria-label="What the camera sees of your hand"></canvas>
+<nav id="bar" aria-label="Controls">
+  <button id="clear">New disc</button>
+  <button id="hue">Colour</button>
+  <button id="save" hidden>Save</button>
+  <button id="full">Full screen</button>
+  <details id="tune"><summary>Adjust</summary><div>
+    <label for="speed">Rotation speed</label><input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1">
+    <label for="sens">Voice sensitivity</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1">
+    <label for="scratch">Pen sound</label><input id="scratch" type="range" min="0" max="1.5" step="0.05" value="0.7">
+  </div></details>
+</nav>
+<p id="credit">Idan Attar</p>
+<script type="module">
+const $=i=>document.getElementById(i), TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const S=1800, C=S/2, RAD=S*.47;              // יחידות הדף
+/* ---------- הגדרות ---------- */
+const store={get(k){try{return localStorage.getItem('spiro-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('spiro-'+k,v)}catch{}}};
+for(const k of['speed','sens','scratch']){const v=store.get(k);if(v)$(k).value=v;$(k).oninput=()=>store.set(k,$(k).value)}
+
+/* ---------- מצב ---------- */
+let armed=false, mode='idle', stream=null, hand=null, handSeen=0, target=0, radius=0;
+let theta=0, phi=0, voice=0, rawVoice=0, pressed=false, last=null, tipSpeed=0, tip=0, down=false, drawn=0;
+const ink=$('ink').getContext('2d'), over=$('over').getContext('2d'), eye=$('eye').getContext('2d');
+ink.setTransform(2600/S,0,0,2600/S,0,0);ink.lineCap=ink.lineJoin='round';
+$('clear').onclick=()=>scatter();
+
+/* ---------- סאונד: קול נכנס, עט יוצא ---------- */
+let air, abuf, low, lbuf, blow=0, micAt=0, hum=.002, air0=.002;
+let clicks, cbuf, clickAt=0, tapAt=0;
+let ac, analyser, buf, freq, floor=.004, scr;
+function audioOut(){
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+  if(scr)return;
+  // רעש "גרגרי": סיבי נייר שהכדור עובר עליהם
+  const n=ac.sampleRate*3,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let g=.5,gt=.5;
+  for(let i=0;i<n;i++){if(Math.random()<.004)gt=Math.random()**2;g+=(gt-g)*.02;d[i]=(Math.random()*2-1)*(.25+g)}
+  const src=ac.createBufferSource();src.buffer=b;src.loop=true;
+  const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2400;
+  const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3000;bp.Q.value=.8;
+  const gain=ac.createGain();gain.gain.value=0;
+  src.connect(hp).connect(bp).connect(gain).connect(ac.destination);src.start();
+  scr={src,bp,gain};
+}
+function tap(){ // הנחת העט על הדף
+  tapAt=performance.now();
+  if(!scr)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(130,t+.05);
+  g.gain.setValueAtTime(.12*$('scratch').value,t);g.gain.exponentialRampToValueAtTime(.0001,t+.07);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.08);
+}
+function audioIn(st){
+  const s=ac.createMediaStreamSource(st),h=ac.createBiquadFilter(),l=ac.createBiquadFilter();
+  h.type='highpass';h.frequency.value=110;l.type='lowpass';l.frequency.value=1500; // מתחת לתדרי רעש העט, שלא יפעיל את עצמו
+  analyser=ac.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.55;buf=new Float32Array(2048);freq=new Uint8Array(1024);
+  s.connect(h).connect(l).connect(analyser);
+  const ah=ac.createBiquadFilter(),al=ac.createBiquadFilter();ah.type='highpass';ah.frequency.value=300;al.type='lowpass';al.frequency.value=1400;
+  air=ac.createAnalyser();air.fftSize=2048;abuf=new Float32Array(2048);s.connect(ah).connect(al).connect(air);micAt=performance.now();
+  const ll=ac.createBiquadFilter(),l2=ac.createBiquadFilter();ll.type=l2.type='lowpass';ll.frequency.value=l2.frequency.value=75;
+  low=ac.createAnalyser();low.fftSize=2048;lbuf=new Float32Array(2048);s.connect(ll).connect(l2).connect(low);
+  const c=ac.createBiquadFilter();c.type='highpass';c.frequency.value=800;
+  clicks=ac.createAnalyser();clicks.fftSize=4096;cbuf=new Float32Array(4096);s.connect(c).connect(clicks);
+}
+// נקישת לשון: פרץ חד שעולה משקט ונעלם תוך כ-20 אלפיות שנייה. הברה ממשיכה אחריו, ולכן נפסלת
+const env=new Float32Array(64);
+function hearClick(now){
+  if(!clicks||now-clickAt<380||now-tapAt<250)return;
+  clicks.getFloatTimeDomainData(cbuf);
+  let k=0;for(let i=0;i<64;i++){let e=0;for(let j=i*64;j<i*64+64;j++)e+=cbuf[j]*cbuf[j];env[i]=Math.sqrt(e/64);if(env[i]>env[k])k=i}
+  const ms=ac.sampleRate/64000,B=t=>Math.round(t*ms); // בלוקים לאלפית שנייה
+  if(k<B(14)||k>63-B(36))return;                       // צריך לראות גם לפני וגם אחרי
+  const mean=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=env[i];return t/(b-a)};
+  const pk=env[k],pre=mean(Math.max(0,k-B(14)),k-B(4)),post=mean(k+B(20),k+B(35));
+  if(pk*Math.sqrt($('sens').value)>.02&&pk>pre*7&&pk>post*7){clickAt=now;nextColor()}
+}
+// נשיפה, לפי אחד משני סימנים: רעם נמוך של אוויר שפוגע במיקרופון (בדיבור כמעט אין צליל מתחת ל-75 הרץ),
+// או רעש רציף בלי גובה צליל (בדיבור ובשירה יש מחזוריות)
+const thin=new Float32Array(512);
+function hearBlow(dt){
+  if(!air)return;const gain=Math.sqrt($('sens').value);
+  low.getFloatTimeDomainData(lbuf);let r=0;for(const x of lbuf)r+=x*x;const rumble=Math.sqrt(r/2048)*gain;
+  air.getFloatTimeDomainData(abuf);let e=0;
+  for(let i=0;i<512;i++){thin[i]=(abuf[i*4]+abuf[i*4+1]+abuf[i*4+2]+abuf[i*4+3])/4;e+=thin[i]*thin[i]}
+  const hiss=Math.sqrt(e/512)*gain;let best=0;
+  if(hiss>.006){const f=ac.sampleRate/4,N=360;for(let g=Math.round(f/420);g<=Math.min(150,Math.round(f/80));g++){
+    let x=0,a=0,b=0;for(let i=0;i<N;i++){const p=thin[i],q=thin[i+g];x+=p*q;a+=p*p;b+=q*q}best=Math.max(best,x/Math.sqrt(a*b+1e-12))}}
+  // רעש קבוע של החדר (כביש, מזגן): נלמד בשנייה וחצי הראשונות, ואחר כך מתעדכן לאט
+  const early=performance.now()-micAt<1500,learn=(f,v)=>f+(v-f)*(1-Math.exp(-dt/(early?.4:v<f?1:12)));
+  hum=learn(hum,rumble);air0=learn(air0,hiss);if(early)return;
+  const thump=rumble>.012&&rumble>hum*2.5&&rumble>hiss*.6, noise=hiss>.008&&hiss>air0*2.5&&best<.42, voiced=best>.62&&!thump;
+  blow=clamp(blow+(thump||noise?dt/.7:voiced?-dt/.12:-dt/.4)); // הברה קולית אחת מאפסת, ולכן צחוק לא נחשב
+  if(blow>=1){blow=0;if(pts.length>10){scatter();disc.dataset.blown=+(disc.dataset.blown||0)+1}}
+}
+function listen(dt){
+  let v=0;
+  if(analyser){
+    analyser.getFloatTimeDomainData(buf);let e=0;for(const x of buf)e+=x*x;const rms=Math.sqrt(e/buf.length);
+    floor+=(rms-floor)*(rms<floor?1-Math.exp(-dt/.3):1-Math.exp(-dt/25)); // רעש החדר: יורד מהר, עולה לאט
+    floor=clamp(floor,.002,.03);
+    const db=20*Math.log10((rms*$('sens').value+1e-6)/(floor*1.0));
+    v=clamp((db-11)/24);
+  }
+  if(pressed)v=Math.max(v,.75);
+  rawVoice=v;
+  voice+=(v-voice)*(1-Math.exp(-dt/(v>voice?.07:.32)));
+  if(voice<.004)voice=0;
+  // אקולייזר: 20 תדרים, מהנמוך לגבוה. העוצמה הכללית קובעת כמה, התדרים קובעים איפה
+  let top=1;
+  if(analyser&&!pressed){analyser.getByteFrequencyData(freq);const hz=ac.sampleRate/2048;
+    for(let i=0;i<BANDS;i++){const f=100*Math.pow(14,i/(BANDS-1))/hz,k=f|0,w=f-k;raw[i]=(freq[k]*(1-w)+freq[k+1]*w)**2;top=Math.max(top,raw[i])}}
+  else if(pressed){top=1;const t=performance.now()/1000;for(let i=0;i<BANDS;i++)raw[i]=.5+.5*Math.sin(i*1.9+t*7)*Math.cos(i*.7-t*4)}
+  for(let i=0;i<BANDS;i++){const g=voice*raw[i]/top;bands[i]+=(g-bands[i])*(1-Math.exp(-dt/(g>bands[i]?.04:.2)))}
+  spread();
+}
+function spread(){ // פריסה סביב הדיסק: שלוש חזרות במראה, כדי שהנשימה תהיה סימטרית
+  let sum=0;
+  for(let a=0;a<RES;a++){const u=Math.abs(((a/RES*3)%1)*2-1)*(BANDS-1),k=Math.min(u|0,BANDS-2),w=u-k,m=w*w*(3-2*w);sum+=push[a]=bands[k]*(1-m)+bands[k+1]*m}
+  breath=sum/RES;
+}
+const BANDS=20,RES=720,raw=new Float32Array(BANDS),bands=new Float32Array(BANDS),push=new Float32Array(RES);let breath=0;
+
+/* ---------- ציור ---------- */
+let pts=[];           // pts: כל מה שצויר, בקואורדינטות הדיסק
+let spin=1,held=false,fistFor=0,freeAt=-1e4;
+const turn=()=>TAU/6*$('speed').value*spin;             // רדיאנים לשנייה
+function step(dt){ // הרישום החדש: קו חלק, הקול לא נוגע בו
+  radius+=(target-radius)*(1-Math.exp(-dt/(performance.now()-freeAt<1500?.7:.2)));
+  const q=RAD*.97*radius, x=C+Math.cos(theta)*q, y=C-Math.sin(theta)*q;
+  if(last){
+    const d=Math.hypot(x-last[0],y-last[1]); tipSpeed+=(d/dt-tipSpeed)*.03; drawn+=d;
+    ink.strokeStyle=COLORS[color];ink.lineWidth=WIDE;ink.beginPath();ink.moveTo(last[0],last[1]);ink.lineTo(x,y);ink.stroke();
+  }
+  const p=pts[pts.length-1];
+  if(!last||!p||Math.abs(theta-p.th)>.0175||Math.abs(q-p.q)>5)
+    pts.push({th:theta,q,c:Math.cos(theta),s:-Math.sin(theta),a:((Math.round(theta/TAU*RES)%RES)+RES)%RES,t:performance.now(),go:!last,k:color});
+  last=[x,y];tip=q;
+}
+const COLORS=['#f2f2f2','#ff4336','#ffd23f','#4f86ff'],WIDE=4,STEPS=6;
+let color=0,flash=-1e4;
+function nextColor(){color=(color+1)%COLORS.length;flash=performance.now();disc.dataset.color=color;$('hue').style.setProperty('--c',COLORS[color])}
+// מסך הפתיחה: ציור לדוגמה שנושם לאט
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+for(let i=0;i<=360*11;i++){const th=i/360*TAU,q=RAD*.95*Math.pow(i/3960,.8);
+  pts.push({th,q,c:Math.cos(th),s:-Math.sin(th),a:Math.round(i*2)%RES,t:-1e5,go:!i,k:i>2160&&i<2620?1:0})}
+function dream(now){const t=calm?1:now/1000,env=.3+.24*Math.sin(t*.8);
+  for(let i=0;i<BANDS;i++)bands[i]=Math.max(0,env*(.5+.5*Math.sin(i*2.1+t*.9)*Math.cos(i*.8-t*.6)));spread()}
+function begin(m){mode=m;wipe();tip=0;bands.fill(0);spread();document.body.classList.add('on');$('start').hidden=true;wake()}
+// הציור מתפרק לגרגרים ועף החוצה
+let dust=[],dustAt=0;
+function scatter(){
+  const n=pts.length;armed=false;inside=false;down=false;
+  if(!calm&&n){dust=[];const N=7000,cs=Math.cos(theta),sn=Math.sin(theta);
+    for(let j=0;j<N;j++){const f=j/N*(n-1),i=f|0,p=pts[i],o=pts[i+1]||p;if(o.go)continue;
+      const w=f-i,q=p.q*(1+push[p.a]*.62*(1-.72*p.q/RAD)),q2=o.q*(1+push[o.a]*.62*(1-.72*o.q/RAD)),lx=p.c*q*(1-w)+o.c*q2*w,ly=p.s*q*(1-w)+o.s*q2*w,
+        x=lx*cs-ly*sn,y=lx*sn+ly*cs,m=Math.hypot(x,y)||1,v=(90+Math.random()**2*900),sw=(Math.random()-.35)*260;
+      dust.push({x,y,vx:x/m*v-y/m*sw,vy:y/m*v+x/m*sw,k:p.k,d:Math.random()*.35,z:3+Math.random()*4,l:.9+Math.random()*1.3})}
+    dustAt=performance.now()}
+  wipe();
+}
+function wipe(){ink.clearRect(0,0,S,S);pts=[];last=null}
+function redraw(){ink.clearRect(0,0,S,S);ink.lineWidth=WIDE;pts.forEach((p,i)=>{if(p.go||!i)return;const o=pts[i-1];ink.strokeStyle=COLORS[p.k];ink.beginPath();ink.moveTo(C+o.c*o.q,C+o.s*o.q);ink.lineTo(C+p.c*p.q,C+p.s*p.q);ink.stroke()})}
+function paintDust(now){
+  if(!dust.length)return;const t=(now-dustAt)/1000;if(t>2.7){dust=[];return}
+  for(const g of dust){const u=t-g.d,life=u<0?1:1-u/g.l;if(life<=0)continue;
+    const k=u<0?0:(1-Math.exp(-u*1.6))/1.6*1.5;over.globalAlpha=life*life;over.fillStyle=COLORS[g.k];over.fillRect(C+g.x+g.vx*k-g.z/2,C+g.y+g.vy*k-g.z/2,g.z,g.z)}
+  over.globalAlpha=1;
+}
+function breathe(now){ // כל הציור הקיים, מוזז לפי האקולייזר
+  over.save();over.translate(C,C);over.rotate(theta);over.lineCap='round';over.lineJoin='round';
+  const paths=Array.from({length:STEPS*COLORS.length},()=>new Path2D());let px=0,py=0,b0=-1;
+  const n=pts.length;
+  for(let i=0;i<=n;i++){
+    let x,y,b=0,k=color;
+    if(i===n){if(!down||!last)break;x=last[0]-C;y=last[1]-C} // עד חוד העט
+    else{const p=pts[i],fresh=clamp((now-p.t-300)/1500),e=push[p.a]*fresh*fresh*(3-2*fresh);
+      const q=p.q*(1+e*.62*(1-.72*p.q/RAD)); // מתיחה שומרת סדר: טבעות לא חוצות זו את זו
+      k=p.k;const j=blow>.15&&mode!=='idle'?(blow-.15)*46:0;x=p.c*q+(Math.random()-.5)*j;y=p.s*q+(Math.random()-.5)*j;b=Math.min(STEPS-1,Math.round(e*(STEPS-1)));
+      if(p.go){px=x;py=y;b0=-1;continue}}
+    b+=k*STEPS;if(b!==b0){paths[b].moveTo(px,py);b0=b}
+    paths[b].lineTo(x,y);px=x;py=y;
+  }
+  paths.forEach((p,i)=>{over.strokeStyle=COLORS[i/STEPS|0];over.lineWidth=WIDE+i%STEPS*2.1;over.stroke(p)});
+  over.restore();
+}
+function paintOver(){
+  $('ink').style.transform=`rotate(${theta}rad)`;
+  const o=$('over'),px=Math.round(o.clientWidth*Math.min(devicePixelRatio||1,2)*(mode==='idle'?1.3:1));if(o.width!==px)o.width=o.height=px;
+  const z=px/(S*1.4);over.setTransform(1,0,0,1,0,0);over.clearRect(0,0,px,px);over.setTransform(z,0,0,z,S*.2*z,S*.2*z);
+  const live=mode==='idle'||breath>.002||blow>.15;$('ink').style.visibility=live?'hidden':'visible';if(live)breathe(performance.now());paintDust(performance.now());
+  // הציר
+  over.beginPath();over.arc(C,C,9,0,TAU);over.fillStyle='#000';over.fill();over.strokeStyle='#777';over.lineWidth=2;over.stroke();
+  if(mode==='idle')return;
+  // המסילה: קו ישר מהמרכז החוצה, והעט עליה
+  over.strokeStyle='rgba(255,255,255,.22)';over.lineWidth=2;over.beginPath();over.moveTo(C+9,C);over.lineTo(C+S/2,C);over.stroke();
+  // הנקודה: מלאה כשהיא מציירת, חלולה כשהיא מורמת
+  const x=C+tip;over.fillStyle=over.strokeStyle='#ff2d20';over.lineWidth=3;
+  over.beginPath();over.arc(x,C,down?10:9,0,TAU);down?over.fill():over.stroke();
+  const f=(performance.now()-flash)/450; // הבזק בצבע החדש אחרי נקישה
+  if(f<1){over.strokeStyle=COLORS[color];over.globalAlpha=1-f;over.lineWidth=5;over.beginPath();over.arc(x,C,14+f*46,0,TAU);over.stroke();over.globalAlpha=1}
+}
+const BONES=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[0,17,18,19,20],[13,17]];
+function paintEye(){ // יד מופשטת מקווים. התמונה מהמצלמה מופיעה רק כשאין יד, כדי לעזור להיכנס לפריים
+  if(mode!=='hand')return;const e=$('eye'),W=e.width,H=e.height,v=$video;
+  eye.clearRect(0,0,W,H);eye.save();eye.translate(W,0);eye.scale(-1,1);
+  const s=Math.max(W/v.videoWidth,H/v.videoHeight),dw=v.videoWidth*s,dh=v.videoHeight*s,ox=(W-dw)/2,oy=(H-dh)/2;
+  if(!hand){eye.globalAlpha=.55;eye.drawImage(v,ox,oy,dw,dh);eye.globalCompositeOperation='saturation';eye.globalAlpha=1;eye.fillStyle='#000';eye.fillRect(0,0,W,H)}
+  else{const P=i=>[ox+hand[i].x*dw,oy+hand[i].y*dh],a=P(4),b=P(8);
+    eye.lineCap=eye.lineJoin='round';eye.strokeStyle='#6d6d6d';eye.lineWidth=3;
+    for(const c of BONES){eye.beginPath();c.forEach(i=>eye.lineTo(...P(i)));eye.stroke()}
+    eye.strokeStyle='#fff';eye.lineWidth=4;eye.beginPath();eye.moveTo(...a);eye.lineTo(...b);eye.stroke();
+    eye.fillStyle='#ff2d20';for(const q of[a,b]){eye.beginPath();eye.arc(...q,9,0,TAU);eye.fill()}}
+  eye.restore();
+}
+
+/* ---------- זיהוי יד ---------- */
+const $video=document.createElement('video');$video.playsInline=true;$video.muted=true;
+let detector,vt=-1;
+async function text(url,onp){const r=await fetch(url);if(!r.ok)throw Error(url+' '+r.status);const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}return new Blob(parts)}
+let loading;
+function loadModel(){return loading||(loading=(async()=>{
+  const V=await import('./vision.js'),b=await text('hand-model.txt',n=>{prog=n/1e6;showProg()});
+  const s=atob((await b.text()).trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+  const files={wasmLoaderPath:new URL('vision_wasm_internal.js',location.href).href,wasmBinaryPath:new URL('vision_wasm_internal.wasm',location.href).href};
+  const make=d=>V.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetBuffer:u.slice(),delegate:d},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5,minTrackingConfidence:.5});
+  try{return await make('GPU')}catch(e){console.warn(e);return make('CPU')}
+})().catch(e=>{loading=null;throw e}))}
+let prog=0,waiting=false;
+function showProg(){if(waiting)$('go').textContent=`Loading hand tracking, ${prog.toFixed(1)} MB`}
+function hold(){ // יד על התקליט: מבטלים את התנועה שהאצבעות עשו בדרך לאגרוף, וממשיכים מאותו רדיוס
+  held=true;if(!down||pts.length<3)return;
+  const t=performance.now()-420;let cut=pts.length;while(cut>1&&pts[cut-1].t>t&&!pts[cut-1].go)cut--;
+  pts.length=cut;const p=pts[cut-1],q=p.q;
+  for(let th=p.th+.0175;th<theta;th+=.0175)pts.push({...p,th,c:Math.cos(th),s:-Math.sin(th),a:((Math.round(th/TAU*RES)%RES)+RES)%RES,go:false,k:color});
+  radius=target=q/(RAD*.97);tip=q;last=[C+Math.cos(theta)*q,C-Math.sin(theta)*q];redraw();
+}
+function look(now){
+  if($video.readyState<2||$video.currentTime===vt)return;vt=$video.currentTime;
+  const L=detector.detectForVideo($video,now).landmarks[0];
+  if(!L){hand=null;return}
+  hand=L;handSeen=now;
+  const as=$video.videoWidth/$video.videoHeight,D=(a,b)=>Math.hypot((L[a].x-L[b].x)*as,L[a].y-L[b].y);
+  // מנורמל לגודל כף היד, כדי שמרחק מהמצלמה לא ישנה את הציור
+  const size=Math.max(D(0,9),D(5,17)*1.35,.02);
+  const gap=D(4,8)/size;
+  // אגרוף: ארבע האצבעות מקופלות אל כף היד
+  const fist=[[8,5],[12,9],[16,13],[20,17]].every(([t,m])=>D(t,0)<D(m,0)*1.12);
+  fistFor=fist?fistFor+1:0;
+  if(fistFor===3)hold();else if(!fist&&held){held=false;freeAt=now}
+  if(fist)return;
+  target=clamp((gap-.27)/.93);
+  if(gap<.4)armed=true; // הצמדה = לחיצה על העט במרכז
+}
+
+/* ---------- לולאה ---------- */
+let prev=0;
+function say(t){if($('msg').textContent!==t)$('msg').textContent=t}
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;
+  if(mode!=='idle'){
+    if(mode==='hand')try{look(now)}catch(e){console.error(e)}
+    listen(dt);hearClick(now);hearBlow(dt);
+    const seen=now-handSeen<600&&handSeen>0;if(mode==='hand'&&!seen){armed=false;if(held){held=false;freeAt=now}} // היד יצאה: העט עולה וחוזר למרכז
+    spin+=((held?0:1)-spin)*(1-Math.exp(-dt/(held?.09:.35)));if(held&&spin<.004)spin=0;disc.dataset.held=held;
+    const want=mode==='hand'?seen&&armed:inside;
+    if(want&&!down){radius=mode==="hand"?0:target;last=null;tap()}
+    down=want;
+    const n=Math.max(1,Math.round(dt*600));
+    if(down)for(let i=0;i<n;i++){theta+=turn()*dt/n;step(dt/n)}else{theta+=turn()*dt;tipSpeed*=.8;last=null;tip+=((mode==='mouse'?RAD*.97*target:0)-tip)*(1-Math.exp(-dt/.15))}
+
+    if(scr){const s=clamp(tipSpeed/2600),t=ac.currentTime;
+      scr.gain.gain.setTargetAtTime(down?(.035+.3*s)*$('scratch').value:0,t,.03);
+      scr.bp.frequency.setTargetAtTime(2200+3200*s,t,.04);scr.src.playbackRate.setTargetAtTime(.7+.7*s,t,.05)}
+    if(mode==='hand')say(blow>.35&&pts.length>10?'Keep blowing':held?'Holding the disc':!seen?'Show your hand to the camera':!down?'Pinch thumb and finger to begin':drawn<2500?'Slowly open your fingers':drawn<6000?'Now speak':drawn<11000?'Click your tongue to change colour':drawn<17000?'Make a fist to hold the disc':drawn<24000?'Blow to clear it':'');
+    paintEye();
+  }else{if(!calm)theta+=turn()*dt*.35;dream(now)}
+  paintOver();
+}
+requestAnimationFrame(frame);
+
+/* ---------- עכבר ---------- */
+let inside=false;const disc=$('disc');
+const at=e=>{const b=disc.getBoundingClientRect();target=clamp(Math.hypot(e.clientX-b.x-b.width/2,e.clientY-b.y-b.height/2)/(b.width*.47*.97))};
+disc.addEventListener('pointermove',e=>{if(mode==='mouse')at(e)});
+disc.addEventListener('pointerdown',e=>{if(mode!=='mouse'||e.target.closest('button'))return;at(e);inside=true;disc.setPointerCapture(e.pointerId)});
+for(const k of['pointerup','pointercancel'])disc.addEventListener(k,()=>{inside=false});
+addEventListener('keydown',e=>{if(e.code==='Space'&&mode!=='idle'&&!/BUTTON|INPUT|SUMMARY/.test(e.target.tagName)){pressed=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.code==='Space')pressed=false});
+
+/* ---------- התחלה ---------- */
+const ask=c=>navigator.mediaDevices.getUserMedia(c);
+const VID={width:{ideal:640},height:{ideal:480},facingMode:'user'},AUD={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+$('mouse').onclick=async()=>{
+  audioOut();begin('mouse');
+  say('Press the centre and drag outward. Hold space for voice');
+  try{audioIn(stream=await ask({audio:AUD}));say('Press the centre, drag outward, and speak')}catch{}
+};
+$('go').onclick=async()=>{
+  const go=$('go');audioOut();go.disabled=true;go.textContent='Waiting for permission';
+  let noMic=false;
+  try{
+    if(!navigator.mediaDevices)throw Object.assign(Error(),{name:'NotAllowedError'});
+    try{stream=await ask({video:VID,audio:AUD})}
+    catch(e){if(e.name!=='NotFoundError')throw e;stream=await ask({video:VID});noMic=true}
+    if(!noMic)audioIn(stream);
+    $video.srcObject=stream;await $video.play();
+    waiting=true;showProg();detector=await loadModel();waiting=false;
+    begin('hand');$('eye').hidden=false;
+    if(noMic)say('No microphone found. Hold space instead');
+  }catch(e){
+    console.error(e);waiting=false;stream?.getTracks().forEach(t=>t.stop());stream=null;analyser=null;
+    $('intro').textContent=e.name==='NotAllowedError'?'The camera and microphone are blocked. Allow them and try again, or open this page in Chrome.':
+      e.name==='NotFoundError'?'No camera is connected.':
+      e.name==='NotReadableError'?'Another app is using the camera. Close it and try again.':'Hand tracking did not load. Try again.';
+    go.disabled=false;go.textContent='Try again';
+  }
+};
+loadModel().catch(e=>console.warn(e));
+$('hue').onclick=nextColor;
+// הממשק נעלם כשמציירים וחוזר בכל תזוזת עכבר
+let hush;function wake(){document.body.classList.remove('quiet');clearTimeout(hush);hush=setTimeout(()=>{if(mode==='hand'||down)document.body.classList.add('quiet')},3500)}
+for(const k of['pointermove','pointerdown','keydown'])addEventListener(k,wake);
+$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();p?.catch(()=>{})};
+if(!document.fullscreenEnabled)$('full').hidden=true;
+$('save').hidden=false;
+$('save').onclick=()=>{const S=2600,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,S,S);g.drawImage($('ink'),0,0);
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='breathing-record.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png')};
+</script>
+</body>
+</html>
